@@ -4,9 +4,14 @@
  * uncompressed (04 || x || y). No allocator or g_crypto_funcs dependency. */
 #ifndef GIULIA_WIFI_SAE_CRYPTO_H
 #define GIULIA_WIFI_SAE_CRYPTO_H
-/* kernel_source() removes stdint/stddef when staging into XNU, so take the
- * fixed-width types from the kernel header that survives that step. */
+/* The XNU staging step drops <stdint.h>/<stddef.h>, and the kernel takes its fixed-width
+ * types from <sys/types.h>; host tests keep building against the C library headers. */
+#if defined(KERNEL)
 #include <sys/types.h>
+#else
+#include <stddef.h>
+#include <stdint.h>
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
