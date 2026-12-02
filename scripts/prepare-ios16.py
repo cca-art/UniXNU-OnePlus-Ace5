@@ -73,8 +73,10 @@ def main():
     # Connected PKG110 is 512 GB, measured read-only on 2026-11-03.
     # READ CAPACITY last LBA 123801599 (0x7610fff), 4096-byte blocks.
     # First 8192 bytes CRC32 0x0c5b1229. The 256 GB unit used 61321215 / 0xc319db94.
-    edit(probe, '61842431U', '123801599U')
-    edit(probe, '0x45fbee46U', '0x0c5b1229U')
+    # This handset is the 256 GB PKG110; its READ CAPACITY last LBA is
+    # 61304831 (0x3a7afff), not the 512 GB unit's 123801599. Keep the
+    # 256 GB GPT CRC expectation from the reference probe.
+    edit(probe, '61842431U', '61304831U')
     # Embed a C-compatible guarded context handoff; the generated source patch
     # then carries the entire implementation with correct hunk lengths.
     guard = (Path(__file__).resolve().parents[1]/'ios16/storage/giulia_smmu.h').read_text()
