@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   root:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
