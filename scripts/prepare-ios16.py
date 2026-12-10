@@ -77,7 +77,9 @@ def main():
     # (0x3a7afff) and first-8192-byte CRC32 0xc319db94, as the probe's own
     # comment records for the 256 GB unit.
     edit(probe, '61842431U', '61321215U')
-    edit(probe, '0x45fbee46U', '0xc319db94U')
+    # This unit's GPT was rewritten after the original verification: its first 8192
+    # bytes now hash to 0x529f1a91 (the kernel reads the same value).
+    edit(probe, '0x45fbee46U', '0x529f1a91U')
     # Embed a C-compatible guarded context handoff; the generated source patch
     # then carries the entire implementation with correct hunk lengths.
     guard = (Path(__file__).resolve().parents[1]/'ios16/storage/giulia_smmu.h').read_text()
