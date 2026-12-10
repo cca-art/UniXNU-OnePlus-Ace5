@@ -5,6 +5,7 @@
 #include "NativeAdrenoSubmitDiagnostic.h"
 #include <kern/task.h>
 #include <sys/resource_private.h>   /* PRIO_DARWIN_GPU_*: the process's GPU role, set by the system */
+#include "AdrenoCompat.h"         /* task_get_gpu_role: no PRIO_DARWIN_GPU tracking in this kernel */
 extern "C" volatile uint32_t native_adreno_trace_stage;
 /* 0 keeps user BOs cacheable and maintained before every submission (int-070..097); the board sets it from the gpu-wc boot argument. */
 /* gpu-owned-coherent=1: the GPU's own BOs use the IO-coherent path (CPU write-back view, GPU write-back inner-shareable mapping) instead of
