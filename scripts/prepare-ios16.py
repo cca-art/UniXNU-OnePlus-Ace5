@@ -27,7 +27,7 @@ def main():
     p.add_argument('--touch', action='store_true', help='Include opt-in Ace 5 TouchCom v1 hardware bring-up')
     p.add_argument('--wifi', action='store_true', help='Include WCN7850 PCIe/MHI/QMI/WMI scan, single-station open/WPA2-CCMP transport and iOS16 IO80211 service')
     p.add_argument('--gpu', action='store_true', help='Include opt-in A750 firmware/host-memory preparation and gated power observation; not acceleration')
-    p.add_argument('--gpu-native', action='store_true', help='Include the native Adreno740 ABI v2 driver (GMU/SMMU/GPU services and IOAcceleratorES)'))
+    p.add_argument('--gpu-native', action='store_true', help='Include the native Adreno740 ABI v2 driver (GMU/SMMU/GPU services and IOAcceleratorES)')
     p.add_argument('--audio', action='store_true', help='Include ADSP/GLINK/SIPA coordinator; native platform/PCM provider still required')
     p.add_argument('--modem', action='store_true', help='Include unified modem lifecycle and shared resource broker (GUI profile)')
     p.add_argument('--debug-userland', type=Path, help='Exact signed debug daemon/shell manifest from offline staging')
