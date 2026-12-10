@@ -38,7 +38,7 @@ env:
   MACHINE_CONFIG: SWEET
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -192,14 +192,13 @@ jobs:
           ls -d /Applications/Xcode*.app
           # Xcode 15.0.1 built the last good kernel, but Apple now requires an
           # Apple ID to download it. Xcode 16.0 is the closest preinstalled compiler.
-          if [ -d /Applications/Xcode_15.0.1.app ]; then
-            XC=/Applications/Xcode_15.0.1.app
-          elif [ -d /Applications/Xcode_15.0.app ]; then
-            XC=/Applications/Xcode_15.0.app
-          elif [ -d /Applications/Xcode_16.app ]; then
-            XC=/Applications/Xcode_16.app
-          else
-            echo 'No Xcode 15.0 or 16.0 installation found' >&2
+          XC=""
+          for cand in /Applications/Xcode_15.0.1.app /Applications/Xcode_15.0.app \
+                      /Applications/Xcode_16*.app /Applications/Xcode_17*.app /Applications/Xcode.app; do
+            if [ -d "$cand" ]; then XC="$cand"; break; fi
+          done
+          if [ -z "$XC" ]; then
+            echo 'No suitable Xcode installation found' >&2
             exit 1
           fi
           test -d "$XC/Contents/Developer"
