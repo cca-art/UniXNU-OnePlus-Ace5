@@ -18,5 +18,7 @@ for flags in product((False, True), repeat=3):
             assert 'giulia_sha256.h' in (arm / 'giulia_gpu_pack.h').read_text()
             assert 'giulia_platform_power_report.h' in (arm / 'giulia_platform_power.h').read_text()
             for source in (Path(__file__).resolve().parents[1] / 'ios16/gpu').iterdir():
+                if not source.is_file():
+                    continue  # adreno740/ is staged flat by its own module
                 assert (arm / source.name).is_file(), source.name
 print('All eight GPU/audio/Wi-Fi profiles apply with unique shared platform registration')

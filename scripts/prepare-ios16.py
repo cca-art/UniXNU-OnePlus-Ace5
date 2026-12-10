@@ -27,6 +27,7 @@ def main():
     p.add_argument('--touch', action='store_true', help='Include opt-in Ace 5 TouchCom v1 hardware bring-up')
     p.add_argument('--wifi', action='store_true', help='Include WCN7850 PCIe/MHI/QMI/WMI scan, single-station open/WPA2-CCMP transport and iOS16 IO80211 service')
     p.add_argument('--gpu', action='store_true', help='Include opt-in A750 firmware/host-memory preparation and gated power observation; not acceleration')
+    p.add_argument('--gpu-native', action='store_true', help='Include the native Adreno740 ABI v2 driver (GMU/SMMU/GPU services and IOAcceleratorES); requires --gpu')
     p.add_argument('--audio', action='store_true', help='Include ADSP/GLINK/SIPA coordinator; native platform/PCM provider still required')
     p.add_argument('--modem', action='store_true', help='Include unified modem lifecycle and shared resource broker (GUI profile)')
     p.add_argument('--debug-userland', type=Path, help='Exact signed debug daemon/shell manifest from offline staging')
@@ -34,6 +35,7 @@ def main():
     if a.touch and not a.gui:p.error('--touch requires --gui')
     if a.wifi and not a.gui:p.error('--wifi requires --gui')
     if a.gpu and not a.gui:p.error('--gpu requires --gui')
+    if a.gpu_native and not a.gpu:p.error('--gpu-native requires --gpu')
     if a.audio and not a.gui:p.error('--audio requires --gui')
     if a.modem and not a.gui:p.error('--modem requires --gui')
     if a.debug_userland and not a.gui:p.error('--debug-userland requires --gui')
@@ -231,7 +233,7 @@ def main():
         from ios16_modules import emit_input_modules
         emit_input_modules(a.out, Path(__file__).resolve().parents[1], touch=a.touch)
         from ios16_modules import emit_optional_modules
-        selected = [name for name in ("wifi", "gpu", "audio", "modem") if getattr(a, name)]
+        selected = [name for name in ("wifi", "gpu", "gpu_native", "audio", "modem") if getattr(a, name)]
         emit_optional_modules(a.out, Path(__file__).resolve().parents[1], selected)
         capture=capture.replace("[ValidateSet('help','status','ping','replay')]","[ValidateSet('help','status','ping','replay','sample')]")
     (a.out/'capture-debug.ps1').write_text(capture)
@@ -268,6 +270,8 @@ def main():
         'physical_touch_driver_included':a.touch,'touch_protocol':'TouchCom v1 legacy/FIFO or GPIO SPI' if a.touch else None,
         'wifi_runtime_included':a.wifi,
         'gpu_runtime_included':a.gpu,
+        'adreno740_included':a.gpu_native,
+        'adreno740_scope':'native ABI v2 GMU/SMMU/GPU services, rings, VM and IOAcceleratorES user client; firmware and Metal userland follow' if a.gpu_native else None,
         'gpu_terminal_included':a.gpu,
         'audio_runtime_included':a.audio,
         'audio_platform_provider_included':False,
@@ -278,7 +282,7 @@ def main():
         'modem_native_provider_included':False,
         'modem_scope':'unified lifecycle, subscription/bearer/media/storage state and platform arbitration; native provider capability is explicit' if a.modem else None,
         'audio_scope':'pinned ADSP pack, boot/IPC/SIPA coordinator; native power/ICC and PCM provider missing' if a.audio else None,
-        'gpu_scope':'pinned firmware, GMU host-memory preparation, optional gated read-only power/SMMU observation; no GPU submission' if a.gpu else None,
+        'gpu_scope':('pinned firmware, GMU host-memory preparation, gated read-only power/SMMU observation, plus the native Adreno740 ABI v2 driver' if a.gpu_native else 'pinned firmware, GMU host-memory preparation, optional gated read-only power/SMMU observation; no GPU submission') if a.gpu else None,
         'wifi_scope':'PCIe, MHI, QRTR/QMI, CE/HTC/WMI passive scan, IO80211 single-station open/WPA2-CCMP and TCL/REO Ethernet; hardware networking unverified' if a.wifi else None,
         'read_only_trust_catalog_query':a.gui,
         'complete_boot_logging_available':a.gui,

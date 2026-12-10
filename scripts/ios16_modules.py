@@ -39,8 +39,9 @@ def emit_input_modules(out, root, *, touch=False):
 
 def emit_optional_modules(out, root, selected):
     selected = set(selected)
-    if selected - set(DRIVERS):
-        raise ValueError('Unknown drivers: ' + ', '.join(sorted(selected - set(DRIVERS))))
+    unknown = selected - set(DRIVERS) - {'gpu_native'}
+    if unknown:
+        raise ValueError('Unknown drivers: ' + ', '.join(sorted(unknown)))
     if not selected:
         return None
     for name in DRIVERS:
@@ -50,8 +51,12 @@ def emit_optional_modules(out, root, selected):
     if 'gpu' in selected:
         for name in ('0085-giulia-gunyah-irq.patch', '0086-giulia-gpu-pmap.patch'):
             shutil.copyfile(root / 'ios16' / name, out / name)
+    if 'gpu_native' in selected:
+        from ios16_adreno740_patch import adreno740_patch
+        adreno740_patch(out, root)
     registry = consolidate_modules(out)
-    registry['modules'] = ['common', 'platform', *[name for name in DRIVERS if name in selected]]
+    registry['modules'] = ['common', 'platform',
+                           *[name for name in (*DRIVERS, 'gpu_native') if name in selected]]
     (out / 'module-registry.json').write_text(json.dumps(registry, indent=2) + '\n',
                                              encoding='utf-8', newline='\n')
     return registry

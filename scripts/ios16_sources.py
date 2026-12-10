@@ -30,6 +30,8 @@ def module_for(name):
             return module
         if name == 'Giulia' + {'gpu': 'GPU', 'wifi': 'WiFi'}.get(module, module.title()) + '.cpp':
             return module
+    if name.startswith(('Adreno', 'NativeAdreno', 'NativeGpu', 'ArmSmmu4K', 'ShengGmu', 'OriginalAccelerator')):
+        return 'gpu'
     if name.startswith(('giulia_screen', 'giulia_input', 'giulia_shell', 'giulia_mmio')):
         return 'terminal'
     if name.startswith('giulia_reboot'):

@@ -9,7 +9,8 @@ import re
 
 REGISTRY = '0090-giulia-optional-modules.patch'
 OPTIONAL = ('0088-giulia-platform-runtime.patch', '0076-giulia-wifi-runtime.patch', '0077-giulia-gpu-runtime.patch',
-            '0084-giulia-audio-runtime.patch', '0087-giulia-modem-runtime.patch')
+            '0084-giulia-audio-runtime.patch', '0087-giulia-modem-runtime.patch',
+            '0092-giulia-adreno740.patch')
 FILES = 'iokit/conf/files.arm64'
 TABLE = 'iokit/KernelConfigTables.cpp'
 
