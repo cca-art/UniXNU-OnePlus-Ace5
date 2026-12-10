@@ -1,0 +1,85 @@
+name: Ace 5 official XNU build (legacy display)
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: Device defconfig under configs/
+        type: string
+        default: giulia_defconfig
+permissions:
+  contents: read
+  actions: read
+jobs:
+  kernel:
+    runs-on: macos-15-intel
+    env:
+      JOBS: 3
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compute kernel firmware cache key
+        id: firmware-key
+        run: python3 scripts/firmware-cache.py key --group kernel
+      - name: Restore kernel firmware cache
+        id: firmware-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/kernel-ipsw
+          key: ${{ steps.firmware-key.outputs.key }}
+      - name: Prepare host tools
+        run: |
+          set -euo pipefail
+          brew install cmake ninja unifdef llvm lld mtools dtc
+          xcodebuild -version
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          for cand in /Applications/Xcode_15.0.1.app /Applications/Xcode_15.0.app \
+                      /Applications/Xcode_16*.app /Applications/Xcode_17*.app /Applications/Xcode.app; do
+            if [ -d "$cand" ]; then XC="$cand"; break; fi
+          done
+          test -d "$XC/Contents/Developer"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          sudo xcode-select -s "$XC"
+          xcodebuild -runFirstLaunch || true
+          xcodebuild -version
+      - name: Build XNU and payload with the official driver pipeline
+        env:
+          UNIXNU_IPSW_CACHE: ${{ runner.temp }}/kernel-ipsw
+        shell: bash
+        run: |
+          set -o pipefail
+          bash scripts/build-xnu.sh "$RUNNER_TEMP/ace5-xnu" 2>&1 | tee xnu-build.log
+      - name: Validate downloaded kernel firmware for caching
+        if: ${{ !cancelled() }}
+        id: firmware-valid
+        run: python3 scripts/firmware-cache.py validate-kernel --cache "$RUNNER_TEMP/kernel-ipsw"
+      - name: Save verified kernel firmware
+        if: ${{ !cancelled() && steps.firmware-valid.outputs.valid == 'true' && steps.firmware-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/kernel-ipsw
+          key: ${{ steps.firmware-key.outputs.key }}
+      - name: Upload kernel and payload
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: giulia-xnu-official
+          path: |
+            ${{ runner.temp }}/ace5-xnu/UniXNU/out/giulia/kernel/
+            ${{ runner.temp }}/ace5-xnu/UniXNU/out/giulia/payload/
+            xnu-build.log
+            ${{ runner.temp }}/ace5-xnu/bootstrap.log
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Summary
+        if: always()
+        run: |
+          ls -lh "$RUNNER_TEMP/ace5-xnu/UniXNU/out/giulia/kernel" 2>/dev/null || true
+          tail -5 xnu-build.log 2>/dev/null || true
