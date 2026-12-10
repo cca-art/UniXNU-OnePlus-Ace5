@@ -651,5 +651,10 @@ static IOUserClient *createGpuClient(task_t owningTask,void *securityID,UInt32 t
 extern "C" IOService *
 native_adreno_create_gpu_service(void)
 {
-    return new NativeAdrenoGpuService;
+    NativeAdrenoGpuService *service = new NativeAdrenoGpuService;
+    if (service != NULL && !service->init()) {
+        service->release();
+        return NULL;
+    }
+    return service;
 }
