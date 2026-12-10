@@ -138,7 +138,8 @@ def main():
     # the 16 GiB iOS root window sits at LBA 3920350 + 52953117 = 56873467.
     edit(v/'vermeer_media_policy.h','2570304ULL','56873467ULL')
     edit(v/'vermeer_media_policy.h','59272123ULL','4194304ULL')
-    edit(block,'g.first != 2570304 || g.blocks != 59272123','g.first != 56873467 || g.blocks != 4194304')
+    edit(block,'g.first != 2570304 || g.blocks != 59272123','g.first != 3920350 || g.blocks != 57400861')
+    edit(block,'vb.first = g.first; vb.blocks = g.blocks;','vb.first = VI_FIRST; vb.blocks = VI_PART_BLOCKS;')
     # Start the scheduler-based CDC worker at root selection, BEFORE UFS I/O.
     hook=v/'0021-vermeer-ios-root-hook.patch'
     edit(hook,'+766,22','+766,33')
