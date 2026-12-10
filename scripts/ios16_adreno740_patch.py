@@ -39,6 +39,12 @@ def stage_text(text):
             r'#define [^\n]*\n#endif\n',
             '/* ' + name + ' is generated from local firmware; not part of this build. */\n',
             text)
+    # XNU's kernel build has no C99 <stdint.h>/<stddef.h>. The driver's units
+    # and headers include them for the fixed-width types, so point those at the
+    # kernel's own <sys/types.h> instead of dropping the include (which leaves
+    # C units such as AdrenoPM4.c without uint32_t).
+    text = text.replace('#include <stdint.h>\n', '#include <sys/types.h>\n')
+    text = text.replace('#include <stddef.h>\n', '')
     return kernel_source(text)
 
 
