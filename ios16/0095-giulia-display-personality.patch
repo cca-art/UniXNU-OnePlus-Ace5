@@ -1,0 +1,10 @@
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -67,5 +67,5 @@
+     "     'IOClass'         = AppleCLCD;"
+-    "     'IOProviderClass' = IOPlatformDevice;"
+-    "     'IONameMatch'     = 'sweet,display';"
++    "     'IOProviderClass' = IOResources;"
++    "     'IOMatchCategory' = AppleCLCD;"
+     "   },"
+     "   {"

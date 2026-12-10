@@ -182,25 +182,14 @@ def main():
             text=text.replace('x > 1439 ? 1439','x > 1263 ? 1263').replace('y > 3199 ? 3199','y > 2779 ? 2779')
             text=text.replace('K70 framebuffer','Ace 5 framebuffer').replace('K70 panel','Ace 5 panel')
         path.write_text(text,errors='surrogateescape')
-    # The giulia ADT carries no 'sweet,display' IOPlatformDevice, so the panel
-    # class started from that match never registered. Its start() only reads
-    # PE_current_console(); starting it from IOResources publishes the
-    # IOMobileFramebuffer that QuartzCore looks for.
-    for path in a.out.glob('*.patch'):
-        text = path.read_text(errors='surrogateescape')
-        old = ('+    "     \'IOProviderClass\' = IOPlatformDevice;"\n'
-               '+    "     \'IONameMatch\'     = \'sweet,display\';"\n')
-        new = ('+    "     \'IOProviderClass\' = IOResources;"\n'
-               '+    "     \'IOMatchCategory\' = AppleCLCD;"\n')
-        if old in text:
-            path.write_text(text.replace(old, new), errors='surrogateescape')
-            print('display: AppleCLCD now starts from IOResources')
     # Shared ARM cache-attribute path, used by both Wi-Fi and display buffers.
     # Ace 5 RAM lives above 4 GiB: widen ppnum_t before the physical-page shift.
     cache_patch='0081-giulia-pmap-high-physical-cache-sync.patch'
     shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/cache_patch,a.out/cache_patch)
     reboot_patch='0082-giulia-fastboot-reboot.patch'
     shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/reboot_patch,a.out/reboot_patch)
+    display_personality='0095-giulia-display-personality.patch'
+    shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/display_personality,a.out/display_personality)
     capture=(a.reference/'tools/capture-debug.ps1').read_text().replace('K70DBG004','ACE5DBG001')
     if a.gui:
         # Complete GUI logging consumes the service-image sampler even when
