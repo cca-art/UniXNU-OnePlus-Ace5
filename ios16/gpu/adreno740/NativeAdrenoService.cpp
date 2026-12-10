@@ -57,6 +57,11 @@ struct NativeAdrenoGpuWindow {
     volatile uint8_t *base;
     size_t bytes;
 };
+/* Board hook hand-off: this kernel does not match hand-started services, so
+ * the GMU and SMMU objects reach the GPU service through this door. */
+static IOService *gPeerGmu;
+static IOService *gPeerSmmu;
+
 class NativeAdrenoGpuService : public IOService {
     OSDeclareDefaultStructors(NativeAdrenoGpuService)
     OSSharedPtr<IOMemoryMap> maps_[2];
@@ -650,11 +655,6 @@ static IOUserClient *createGpuClient(task_t owningTask,void *securityID,UInt32 t
 
 /* Port glue: the GPU service class is local to this translation unit, so the
  * board hook in AdrenoGiulia.cpp constructs it through this factory. */
-/* Board hook hand-off: this kernel does not match hand-started services, so
- * the GMU and SMMU objects reach the GPU service through this door. */
-static IOService *gPeerGmu;
-static IOService *gPeerSmmu;
-
 extern "C" void
 native_adreno_set_peer_services(IOService *gmu, IOService *smmu)
 {
