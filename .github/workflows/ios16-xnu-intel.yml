@@ -30,6 +30,10 @@ on:
         description: Include experimental audio coordinator (requires GUI; native platform provider incomplete)
         type: boolean
         default: false
+      runner:
+        description: macOS runner label to queue on
+        type: string
+        default: macos-15-intel
       modem:
         description: Include the unified modem framework and shared platform resource broker (requires GUI)
         type: boolean
@@ -42,7 +46,7 @@ env:
   MACHINE_CONFIG: SWEET
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
