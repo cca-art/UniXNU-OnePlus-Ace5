@@ -168,13 +168,13 @@ static const struct giuliaWindow gpuWindows[] = {
     { 0x3d9e000ull, 0x2000ull },
 };
 
-static bool
+static IOService *
 startGmuService(void)
 {
     IOService *node = makeNode("adreno-gmu", "qcom,gen7-gmu", gmuWindows,
         sizeof(gmuWindows) / sizeof(gmuWindows[0]));
     if (node == NULL) {
-        return false;
+        return NULL;
     }
     NativeAdrenoGmuService *service = new NativeAdrenoGmuService;
     if (service == NULL || !service->init()) {
@@ -182,7 +182,7 @@ startGmuService(void)
             service->release();
         }
         node->release();
-        return false;
+        return NULL;
     }
     /* getDeviceMemoryWithIndex() reads "IODeviceMemory" from the object it is called on,
      * which is the service, not its provider: give it the same array. */
@@ -191,13 +191,14 @@ startGmuService(void)
         IOLog("AdrenoGiulia: the GMU service did not start\n");
         service->release();
         node->release();
-        return false;
+        return NULL;
     }
     IOLog("AdrenoGiulia: GMU service started\n");
-    return true;
+    return service;
 }
 
 extern "C" IOService * native_adreno_create_gpu_service(void);
+extern "C" void native_adreno_set_peer_services(IOService *gmu, IOService *smmu);
 static IOService *gGpuService;   /* kept: the service outlives this call */
 
 static bool
@@ -236,13 +237,13 @@ startGpuService(void)
     return true;
 }
 
-static bool
+static IOService *
 startSmmuService(void)
 {
     IOService *node = makeNode("adreno-smmu", "qcom,qsmmu-v500",
         smmuWindows, sizeof(smmuWindows) / sizeof(smmuWindows[0]));
     if (node == NULL) {
-        return false;
+        return NULL;
     }
     OSNumber *cells = OSNumber::withNumber((unsigned long long)2, 32);
     if (cells != NULL) {
@@ -255,17 +256,17 @@ startSmmuService(void)
             service->release();
         }
         node->release();
-        return false;
+        return NULL;
     }
     service->setDeviceMemory(node->getDeviceMemory());
     if (!service->attach(node) || !service->start(node)) {
         IOLog("AdrenoGiulia: the SMMU service did not start\n");
         service->release();
         node->release();
-        return false;
+        return NULL;
     }
     IOLog("AdrenoGiulia: SMMU service started\n");
-    return true;
+    return service;
 }
 
 /*
@@ -327,9 +328,17 @@ giulia_adreno_services_start(void)
         return 0;
     }
     IOLog("AdrenoGiulia: adreno_v2=1: starting the ABI v2 services\n");
-    gGmuState = startGmuService() ? 1u : 0u;
-    gSmmuState = startSmmuService() ? 1u : 0u;
-    gGpuState = (gGmuState && gSmmuState && startGpuService()) ? 1u : 0u;
+    IOService *gmu = startGmuService();
+    IOService *smmu = startSmmuService();
+    gGmuState = gmu != NULL ? 1u : 0u;
+    gSmmuState = smmu != NULL ? 1u : 0u;
+    if (gmu != NULL && smmu != NULL) {
+        /* A hand-built service is not matched by serviceMatching() on this kernel. */
+        native_adreno_set_peer_services(gmu, smmu);
+        gGpuState = startGpuService() ? 1u : 0u;
+    } else {
+        gGpuState = 0;
+    }
     IOLog("AdrenoGiulia: GMU %s, SMMU %s\n", gGmuState ? "up" : "down", gSmmuState ? "up" : "down");
     {
         thread_t thread;
