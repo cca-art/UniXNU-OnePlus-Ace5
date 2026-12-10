@@ -1,0 +1,15 @@
+diff --git a/iokit/KernelConfigTables.cpp b/iokit/KernelConfigTables.cpp
+index a8b92c6..998fb2a 100644
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -75,8 +75,8 @@ const char * gIOKernelConfigTables =
+     "   },"
+     "   {"
+     "     'IOClass'         = AppleCLCD;"
+-    "     'IOProviderClass' = IOPlatformDevice;"
+-    "     'IONameMatch'     = 'sweet,display';"
++    "     'IOProviderClass' = IOResources;"
++    "     'IOMatchCategory' = AppleCLCD;"
+     "   },"
+     "   {"
+     "     'IOClass'         = SweetHIDButtons;"
