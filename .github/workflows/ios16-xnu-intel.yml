@@ -196,7 +196,6 @@ jobs:
           python3 tests/ios16_rebase.py reference
           cp profile/*.patch profile/*.sh dxb/patches/
           sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
-          python3 scripts/wire-ccache.py dxb/build.sh
       - name: Select compatible Xcode and dependencies
         run: |
           set -euo pipefail
@@ -234,6 +233,9 @@ jobs:
         working-directory: dxb
         run: |
           set -o pipefail
+          top="$(cd .. && pwd)"
+          python3 "$top/scripts/wire-ccache.py" build.sh \
+            "$(command -v ccache)" "$(xcrun -find clang)" "$(xcrun -find clang++)"
           bash build.sh 2>&1 | tee ../xnu-build.log
       - name: Verify linked services
         run: |

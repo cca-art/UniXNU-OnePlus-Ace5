@@ -1,22 +1,29 @@
 #!/usr/bin/env python3
-"""Route darwin-xnu-build's compiler through ccache.
+"""Route darwin-xnu-build's compiler through ccache without spaces in CC.
 
-build.sh resolves CC/CXX with `xcrun -find`; wrapping those two exports keeps
-every other flag and the Xcode toolchain selection untouched. ccache hashes the
-preprocessed source, so a rebuild only compiles the driver files that changed.
+xcodebuild treats CC as a single path; "ccache /path/clang" is escaped and
+fails to spawn. Write a tiny wrapper per compiler and point CC/CXX at it.
+
+usage: wire-ccache.py <build.sh> [ccache] [clang] [clang++]
 """
 import pathlib
+import shutil
 import sys
 
-path = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'dxb/build.sh')
-text = path.read_text()
-if 'ccache' in text:
-    print('ccache already wired')
-    sys.exit(0)
-for tool, flag in (('CC', 'clang'), ('CXX', 'clang++')):
-    old = 'export %s="$(xcrun -find %s)"' % (tool, flag)
+build = pathlib.Path(sys.argv[1]).resolve()
+ccache = sys.argv[2] if len(sys.argv) > 2 else (shutil.which('ccache') or '/usr/local/bin/ccache')
+clang = sys.argv[3] if len(sys.argv) > 3 else shutil.which('clang')
+clangxx = sys.argv[4] if len(sys.argv) > 4 else shutil.which('clang++')
+if not clang or not clangxx:
+    raise SystemExit('clang not found')
+
+for tool, compiler in (('CC', clang), ('CXX', clangxx)):
+    wrapper = build.parent / ('ccache-' + tool.lower())
+    wrapper.write_text('#!/bin/sh\nexec "%s" "%s" "$@"\n' % (ccache, compiler))
+    wrapper.chmod(0o755)
+    old = 'export %s="$(xcrun -find %s)"' % (tool, 'clang' if tool == 'CC' else 'clang++')
+    text = build.read_text()
     if old not in text:
         raise SystemExit('anchor missing: ' + old)
-    text = text.replace(old, 'export %s="ccache $(xcrun -find %s)"' % (tool, flag))
-path.write_text(text)
-print('ccache wired into', path)
+    build.write_text(text.replace(old, 'export %s="%s"' % (tool, wrapper)))
+    print('wired', tool, '->', wrapper)
