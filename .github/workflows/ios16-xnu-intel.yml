@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       gpu_native:
-        description: Also include the native Adreno740 ABI v2 driver (requires GPU; firmware and Metal userland follow)
+        description: Include the native Adreno740 ABI v2 driver (requires GUI; firmware and Metal userland follow)
         type: boolean
         default: false
       audio:
@@ -64,8 +64,8 @@ jobs:
             echo 'Touch, Wi-Fi, GPU, audio and modem require the GUI profile' >&2
             exit 2
           fi
-          if [ "$GPU_NATIVE" = true ] && [ "$GPU" != true ]; then
-            echo 'The native Adreno740 driver needs the GPU preparation service it shares the board with' >&2
+          if [ "$GPU_NATIVE" = true ] && [ "$PROFILE" != gui ]; then
+            echo 'The native Adreno740 driver requires the GUI profile' >&2
             exit 2
           fi
       - uses: actions/checkout@v4
