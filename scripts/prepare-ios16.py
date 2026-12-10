@@ -182,14 +182,24 @@ def main():
             text=text.replace('x > 1439 ? 1439','x > 1263 ? 1263').replace('y > 3199 ? 3199','y > 2779 ? 2779')
             text=text.replace('K70 framebuffer','Ace 5 framebuffer').replace('K70 panel','Ace 5 panel')
         path.write_text(text,errors='surrogateescape')
+    # The giulia ADT carries no 'sweet,display' IOPlatformDevice, so AppleCLCD
+    # never matched and IOMobileFramebuffer was never published. Its start()
+    # only reads PE_current_console(); make it match IOResources like the other
+    # built-ins. Every patch that quotes these lines (added or context) is
+    # rewritten, so the series stays self-consistent.
+    for generated in a.out.glob('*.patch'):
+        raw = generated.read_text(errors='surrogateescape')
+        pinned = raw.replace("'IOProviderClass' = IOPlatformDevice;", "'IOProviderClass' = IOResources;") \
+                     .replace("'IONameMatch'     = 'sweet,display';", "'IOMatchCategory' = AppleCLCD;")
+        if pinned != raw:
+            generated.write_text(pinned, errors='surrogateescape')
+            print('display personality rewritten in', generated.name)
     # Shared ARM cache-attribute path, used by both Wi-Fi and display buffers.
     # Ace 5 RAM lives above 4 GiB: widen ppnum_t before the physical-page shift.
     cache_patch='0081-giulia-pmap-high-physical-cache-sync.patch'
     shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/cache_patch,a.out/cache_patch)
     reboot_patch='0082-giulia-fastboot-reboot.patch'
     shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/reboot_patch,a.out/reboot_patch)
-    display_personality='0095-giulia-display-personality.patch'
-    shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/display_personality,a.out/display_personality)
     capture=(a.reference/'tools/capture-debug.ps1').read_text().replace('K70DBG004','ACE5DBG001')
     if a.gui:
         # Complete GUI logging consumes the service-image sampler even when
