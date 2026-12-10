@@ -38,8 +38,6 @@ permissions:
   contents: read
 env:
   MACOS_VERSION: '13.5'
-  CCACHE_DIR: ${{ github.workspace }}/.ccache
-  CCACHE_MAXSIZE: 3G
   KERNEL_CONFIG: DEVELOPMENT
   MACHINE_CONFIG: SWEET
 jobs:
@@ -200,7 +198,7 @@ jobs:
         run: |
           set -euo pipefail
           export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-          brew install jq gum bash cmake ninja ccache
+          brew install jq gum bash cmake ninja
           echo 'Installed Xcode applications:'
           ls -d /Applications/Xcode*.app
           # Xcode 15.0.1 built the last good kernel, but Apple now requires an
@@ -222,20 +220,10 @@ jobs:
           xcodebuild -version
           test "$(xcodebuild -version | awk 'NR==1 {print $2}')" != ""
 
-      - name: Restore compiler cache
-        uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            ccache-${{ runner.os }}-
       - name: Build kernel
         working-directory: dxb
         run: |
           set -o pipefail
-          top="$(cd .. && pwd)"
-          python3 "$top/scripts/wire-ccache.py" build.sh \
-            "$(command -v ccache)" "$(xcrun -find clang)" "$(xcrun -find clang++)"
           bash build.sh 2>&1 | tee ../xnu-build.log
       - name: Verify linked services
         run: |
