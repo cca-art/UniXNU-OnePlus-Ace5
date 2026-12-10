@@ -22,6 +22,10 @@ on:
         description: Include A750 firmware/RAM preparation and gated observation (requires GUI; firmware stays local)
         type: boolean
         default: false
+      gpu_native:
+        description: Include the native Adreno740 ABI v2 driver (requires GUI; firmware and Metal userland follow)
+        type: boolean
+        default: false
       audio:
         description: Include experimental audio coordinator (requires GUI; native platform provider incomplete)
         type: boolean
@@ -52,11 +56,16 @@ jobs:
           TOUCH: ${{ inputs.touch }}
           WIFI: ${{ inputs.wifi }}
           GPU: ${{ inputs.gpu }}
+          GPU_NATIVE: ${{ inputs.gpu_native }}
           AUDIO: ${{ inputs.audio }}
           MODEM: ${{ inputs.modem }}
         run: |
-          if [ "$PROFILE" != gui ] && { [ "$TOUCH" = true ] || [ "$WIFI" = true ] || [ "$GPU" = true ] || [ "$AUDIO" = true ] || [ "$MODEM" = true ]; }; then
+          if [ "$PROFILE" != gui ] && { [ "$TOUCH" = true ] || [ "$WIFI" = true ] || [ "$GPU" = true ] || [ "$AUDIO" = true ] || [ "$MODEM" = true ] || [ "$GPU_NATIVE" = true ]; }; then
             echo 'Touch, Wi-Fi, GPU, audio and modem require the GUI profile' >&2
+            exit 2
+          fi
+          if [ "$GPU_NATIVE" = true ] && [ "$PROFILE" != gui ]; then
+            echo 'The native Adreno740 driver requires the GUI profile' >&2
             exit 2
           fi
       - uses: actions/checkout@v4
@@ -177,7 +186,7 @@ jobs:
           git -C dxb fetch -q --depth 1 https://github.com/blacktop/darwin-xnu-build 663906528d1cd5ea8fde7de6f16de73db9511549
           git -C dxb checkout -q FETCH_HEAD
           python3 reference/tools/strict_profile_patches.py dxb/build.sh
-          python3 scripts/prepare-ios16.py --reference reference --work profile-source --out profile ${{ inputs.profile == 'gui' && '--gui' || '' }} ${{ inputs.touch && '--touch' || '' }} ${{ inputs.wifi && '--wifi' || '' }} ${{ inputs.gpu && '--gpu' || '' }} ${{ inputs.audio && '--audio' || '' }} ${{ inputs.modem && '--modem' || '' }}
+          python3 scripts/prepare-ios16.py --reference reference --work profile-source --out profile ${{ inputs.profile == 'gui' && '--gui' || '' }} ${{ inputs.touch && '--touch' || '' }} ${{ inputs.wifi && '--wifi' || '' }} ${{ inputs.gpu && '--gpu' || '' }} ${{ inputs.gpu_native && '--gpu-native' || '' }} ${{ inputs.audio && '--audio' || '' }} ${{ inputs.modem && '--modem' || '' }}
           python3 tests/ios16_terminal_profile.py profile
           clang -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -I profile-source/vermeer tests/ios16_dma.c -o /tmp/dma-test
           /tmp/dma-test
@@ -242,6 +251,9 @@ jobs:
           fi
           if [ '${{ inputs.gpu }}' = true ]; then
             python3 scripts/check-ios16-gpu-kernel.py dxb/fakeroot/System/Library/Kernels/kernel.development.sweet
+          fi
+          if [ '${{ inputs.gpu_native }}' = true ]; then
+            python3 -c "from pathlib import Path; b=Path('dxb/fakeroot/System/Library/Kernels/kernel.development.sweet').read_bytes(); assert b'AdrenoGiulia: service start=' in b, 'native Adreno740 service missing'; assert b'AdrenoGiulia: GMU service started' in b; assert b'AdrenoGiulia: SMMU service started' in b"
           fi
           if [ '${{ inputs.modem }}' = true ]; then
             python3 -c "import sys; sys.path.insert(0,'scripts'); from pathlib import Path; from ios16_modem import kernel_declaration; d=kernel_declaration(Path('dxb/fakeroot/System/Library/Kernels/kernel.development.sweet').read_bytes()); assert d['modem_runtime_included'] and d['modem_platform_broker_included']"
