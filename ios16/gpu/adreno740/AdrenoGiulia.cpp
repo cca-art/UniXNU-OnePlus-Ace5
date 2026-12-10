@@ -245,9 +245,12 @@ startSmmuService(void)
     if (node == NULL) {
         return NULL;
     }
-    OSNumber *cells = OSNumber::withNumber((unsigned long long)2, 32);
+    /* NativeAdrenoSmmuService reads this as OSData bytes and republishes it as
+     * an OSNumber, so hand it the raw cells rather than an OSNumber. */
+    uint32_t cellsValue = 2;
+    OSData *cells = OSData::withBytes(&cellsValue, sizeof(cellsValue));
     if (cells != NULL) {
-        node->setProperty("iommu-cells", cells);
+        node->setProperty("#iommu-cells", cells);
         cells->release();
     }
     NativeAdrenoSmmuService *service = new NativeAdrenoSmmuService;
