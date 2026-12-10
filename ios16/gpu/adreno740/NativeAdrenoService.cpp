@@ -206,6 +206,7 @@ IOService *NativeAdrenoGpuService::probe(IOService *provider,SInt32 *score)
 }
 bool NativeAdrenoGpuService::start(IOService *provider)
 {
+    IOLog("NativeAdreno: GPU service start enter\n");
     if(!IOService::start(provider))return false;
     OSData *reg=OSDynamicCast(OSData,provider->getProperty("reg"));
     OSData *address=OSDynamicCast(OSData,provider->getProperty("#address-cells"));

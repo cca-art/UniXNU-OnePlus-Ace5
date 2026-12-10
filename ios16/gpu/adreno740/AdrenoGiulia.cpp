@@ -137,6 +137,15 @@ makeNode(const char *name, const char *compatible, const struct giuliaWindow *wi
         node->release();
         return NULL;
     }
+    /* registerService() only publishes entries whose parent chain reaches the
+     * registry root; a bare node would be "not registry member" and every
+     * service attached to it would be invisible to serviceMatching(). */
+    IOService *root = IOService::getServiceRoot();
+    if (root == NULL || !node->attach(root)) {
+        IOLog("AdrenoGiulia: %s has no registry root\n", name);
+        node->release();
+        return NULL;
+    }
     node->registerService();
     return node;
 }
@@ -206,14 +215,17 @@ startGpuService(void)
         node->setProperty("iommus", data);
         data->release();
     }
+    IOLog("AdrenoGiulia: creating the GPU service\n");
     IOService *service = gGpuService = native_adreno_create_gpu_service();
     if (service == NULL) {
         IOLog("AdrenoGiulia: the GPU service was not made\n");
         node->release();
         return false;
     }
+    IOLog("AdrenoGiulia: GPU service made, starting it\n");
     /* The driver reads the windows from the object it is called on, which is the service. */
     service->setDeviceMemory(node->getDeviceMemory());
+    IOLog("AdrenoGiulia: GPU service windows set, attaching\n");
     if (!service->attach(node) || !service->start(node)) {
         IOLog("AdrenoGiulia: the GPU service did not start\n");
         service->release();
