@@ -296,6 +296,24 @@ giuliaAdrenoLateLog(void *, wait_result_t)
             gGmuState == 1 ? "up" : gGmuState == 0 ? "down" : "not asked",
             gSmmuState == 1 ? "up" : gSmmuState == 0 ? "down" : "not asked",
             gGpuState == 1 ? "up" : gGpuState == 0 ? "down" : "not asked");
+        {
+            /* Where the display stack stands: who publishes the framebuffer service
+             * CoreAnimation asks for, and what the boot console left us. */
+            OSDictionary *m = IOService::serviceMatching("IOMobileFramebuffer");
+            IOService *f = m ? IOService::copyMatchingService(m) : NULL;
+            if (m) m->release();
+            OSDictionary *m2 = IOService::serviceMatching("AppleCLCD");
+            IOService *c = m2 ? IOService::copyMatchingService(m2) : NULL;
+            if (m2) m2->release();
+            PE_Video console = {};
+            bool haveConsole = PE_current_console(&console) == 0;
+            IOLog("AdrenoGiulia: display: IOMobileFramebuffer=%s AppleCLCD=%s console=%d %ux%u\n",
+                f ? f->getName() : "none", c ? c->getName() : "none",
+                haveConsole ? 1 : 0, haveConsole ? (unsigned)console.v_width : 0,
+                haveConsole ? (unsigned)console.v_height : 0);
+            if (f) f->release();
+            if (c) c->release();
+        }
         if (said == 0) {
             /* What the driver's own parser makes of the windows we hand it. */
             struct NativeAdrenoWindow parsed[8] = {};
