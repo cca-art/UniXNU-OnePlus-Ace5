@@ -188,8 +188,9 @@ def main():
     shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/cache_patch,a.out/cache_patch)
     reboot_patch='0082-giulia-fastboot-reboot.patch'
     shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/reboot_patch,a.out/reboot_patch)
-    display_personality='0095-giulia-display-personality.patch'
-    shutil.copyfile(Path(__file__).resolve().parents[1]/'ios16'/display_personality,a.out/display_personality)
+    display_personality=Path(__file__).resolve().parents[1]/'ios16'/'0095-giulia-display-personality.patch'
+    if display_personality.exists():
+        shutil.copyfile(display_personality,a.out/display_personality.name)
     capture=(a.reference/'tools/capture-debug.ps1').read_text().replace('K70DBG004','ACE5DBG001')
     if a.gui:
         # Complete GUI logging consumes the service-image sampler even when
