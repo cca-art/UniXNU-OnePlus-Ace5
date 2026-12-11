@@ -33,6 +33,7 @@
 #include <sys/fcntl.h>
 #include <sys/namei.h>
 #include <sys/kauth.h>
+#include <sys/mount.h>
 #include <libkern/c++/OSBoolean.h>
 #include <kern/thread.h>
 
