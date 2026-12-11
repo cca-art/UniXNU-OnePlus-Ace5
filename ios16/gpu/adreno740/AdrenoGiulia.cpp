@@ -33,6 +33,7 @@
 #include <sys/fcntl.h>
 #include <sys/namei.h>
 #include <sys/kauth.h>
+#include <libkern/c++/OSBoolean.h>
 #include <kern/thread.h>
 
 #include "NativeAdrenoGmuService.h"
@@ -279,6 +280,39 @@ giuliaStartDisplayProbe(void)
         thread_deallocate(thread);
     }
 }
+
+/* backboardd's first display query is IOPropertyMatch {backlight-control: true}.
+ * AppleCLCD never published it, so backboardd skipped the display path and
+ * SpringBoard's display monitor found no CADisplay. Retry until the panel
+ * service exists (it starts around the same time as this hook). */
+static void
+giuliaBacklightHint(void *, wait_result_t)
+{
+    for (unsigned attempt = 0; attempt < 120; attempt++) {
+        OSDictionary *matching = IOService::serviceMatching("IOMobileFramebuffer");
+        IOService *panel = matching ? IOService::copyMatchingService(matching) : NULL;
+        if (matching != NULL) {
+            matching->release();
+        }
+        if (panel != NULL) {
+            bool ok = panel->setProperty("backlight-control", kOSBooleanTrue);
+            IOLog("AdrenoGiulia: display: backlight-control=%d on %s\n", ok ? 1 : 0, panel->getName());
+            panel->release();
+            break;
+        }
+        IOSleep(500);
+    }
+    thread_terminate(current_thread());
+}
+
+static void
+giuliaStartBacklightHint(void)
+{
+    thread_t thread;
+    if (kernel_thread_start(giuliaBacklightHint, NULL, &thread) == KERN_SUCCESS) {
+        thread_deallocate(thread);
+    }
+}
 static IOService *
 startGmuService(void)
 {
@@ -479,6 +513,7 @@ giulia_adreno_services_start(void)
         }
     }
     giuliaStartDisplayProbe();
+    giuliaStartBacklightHint();
     return gGpuState ? 1 : 0;
 }
 
