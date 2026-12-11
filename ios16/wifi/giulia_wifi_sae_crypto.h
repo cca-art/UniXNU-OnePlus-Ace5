@@ -4,10 +4,10 @@
  * uncompressed (04 || x || y). No allocator or g_crypto_funcs dependency. */
 #ifndef GIULIA_WIFI_SAE_CRYPTO_H
 #define GIULIA_WIFI_SAE_CRYPTO_H
-/* The XNU staging step drops <stdint.h>/<stddef.h>, and the kernel takes its fixed-width
- * types from <sys/types.h>; host tests keep building against the C library headers. */
-#if defined(KERNEL)
-#include <sys/types.h>
+#ifdef KERNEL
+/* Both the IOKit client and standalone libkern provider include this header.
+ * kernel_source removes host type includes when staging the two copies. */
+#include <libkern/libkern.h>
 #else
 #include <stddef.h>
 #include <stdint.h>
