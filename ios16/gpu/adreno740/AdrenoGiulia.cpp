@@ -27,6 +27,12 @@
 #include <libkern/c++/OSArray.h>
 #include <libkern/c++/OSNumber.h>
 #include <pexpert/pexpert.h>
+#include <sys/vnode.h>
+#include <sys/vnode_internal.h>
+#include <sys/uio_internal.h>
+#include <sys/fcntl.h>
+#include <sys/namei.h>
+#include <sys/kauth.h>
 #include <kern/thread.h>
 
 #include "NativeAdrenoGmuService.h"
@@ -168,6 +174,111 @@ static const struct giuliaWindow gpuWindows[] = {
     { 0x3d9e000ull, 0x2000ull },
 };
 
+
+/* ---------------------------------------------------------------------------
+ * Root-volume probe. WSL, the Android kernel and Windows all lack HFS+, so the
+ * only place this image can be edited is here, where it is mounted read/write.
+ * The probe reports the state that decides whether Setup or SpringBoard runs;
+ * with boot argument seed_display_prefs=1 it also writes the watchdog
+ * preferences documented by the upstream branch.
+ * ------------------------------------------------------------------------- */
+static bool
+giuliaPathExists(const char *path)
+{
+    struct vnode *vp = NULL;
+    vfs_context_t ctx = vfs_context_create(NULL);
+    int error = vnode_lookup(path, 0, &vp, ctx);
+    if (vp != NULL) {
+        vnode_put(vp);
+    }
+    vfs_context_rele(ctx);
+    return error == 0;
+}
+
+static int
+giuliaWriteFile(const char *path, const char *bytes, size_t length, int uid, int mode)
+{
+    struct vnode *vp = NULL;
+    vfs_context_t ctx = vfs_context_create(NULL);
+    int error = vnode_open(path, FWRITE | O_CREAT | O_TRUNC, mode, 0, &vp, ctx);
+    if (error == 0) {
+        uio_t uio = uio_create(1, 0, UIO_SYSSPACE, UIO_WRITE);
+        if (uio == NULL) {
+            error = ENOMEM;
+        } else {
+            uio_addiov(uio, (uintptr_t)bytes, length);
+            error = VNOP_WRITE(vp, uio, 0, ctx);
+            uio_free(uio);
+        }
+        struct vnode_attr va;
+        VATTR_INIT(&va);
+        VATTR_WANTED(&va, va_uid);
+        VATTR_WANTED(&va, va_gid);
+        VATTR_WANTED(&va, va_mode);
+        va.va_uid = uid;
+        va.va_gid = uid;
+        va.va_mode = (mode_t)mode;
+        (void)VNOP_SETATTR(vp, &va, ctx);
+        (void)VNOP_FSYNC(vp, MNT_WAIT, ctx);
+        vnode_close(vp, FWRITE, ctx);
+    }
+    vfs_context_rele(ctx);
+    return error;
+}
+
+static const char gSpringBoardPrefs[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
+    "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n"
+    "<dict>\n"
+    "\t<key>BKNoWatchdogs</key>\n"
+    "\t<true/>\n"
+    "\t<key>FBLaunchWatchdogExceptions</key>\n"
+    "\t<dict>\n"
+    "\t\t<key>com.apple.purplebuddy</key>\n"
+    "\t\t<integer>100</integer>\n"
+    "\t</dict>\n"
+    "</dict>\n"
+    "</plist>\n";
+
+static const char gSpringBoardPrefsPath[] =
+    "/private/var/mobile/Library/Preferences/com.apple.springboard.plist";
+
+static void
+giuliaSeedDisplayPrefs(void *, wait_result_t)
+{
+    unsigned seed = 0;
+    (void)PE_parse_boot_argn("seed_display_prefs", &seed, sizeof(seed));
+    /* Wait for the root mount; before that every lookup fails. */
+    for (unsigned attempt = 0; attempt < 90; attempt++) {
+        if (giuliaPathExists("/System/Library/CoreServices/SystemVersion.plist")) {
+            break;
+        }
+        IOSleep(2000);
+    }
+    bool setupDone = giuliaPathExists("/private/var/db/.AppleSetupDone");
+    bool migrated = giuliaPathExists("/private/var/datamigrator/migrate");
+    bool prefs = giuliaPathExists(gSpringBoardPrefsPath);
+    bool buddy = giuliaPathExists("/private/var/mobile/Library/Preferences/com.apple.purplebuddy.plist");
+    IOLog("AdrenoGiulia: root: setup_done=%d migrated=%d springboard_prefs=%d buddy_prefs=%d seed=%u\n",
+        setupDone ? 1 : 0, migrated ? 1 : 0, prefs ? 1 : 0, buddy ? 1 : 0, seed);
+    if (seed != 0 && !prefs) {
+        int error = giuliaWriteFile(gSpringBoardPrefsPath, gSpringBoardPrefs,
+            sizeof(gSpringBoardPrefs) - 1, 501, 0600);
+        IOLog("AdrenoGiulia: root: wrote springboard prefs -> %d\n", error);
+    }
+    thread_terminate(current_thread());
+}
+
+static void
+giuliaStartDisplayProbe(void)
+{
+    thread_t thread;
+    if (kernel_thread_start(giuliaSeedDisplayPrefs, NULL, &thread) == KERN_SUCCESS) {
+        thread_deallocate(thread);
+    }
+}
 static IOService *
 startGmuService(void)
 {
@@ -367,6 +478,7 @@ giulia_adreno_services_start(void)
             thread_deallocate(thread);
         }
     }
+    giuliaStartDisplayProbe();
     return gGpuState ? 1 : 0;
 }
 
