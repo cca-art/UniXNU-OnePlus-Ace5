@@ -201,21 +201,11 @@ jobs:
       - name: Select compatible Xcode and dependencies
         run: |
           set -euo pipefail
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
           mkdir -p "$RUNNER_TEMP/tools"
           export PATH="$RUNNER_TEMP/tools:$PATH"
 
-          # Homebrew on this image sometimes stalls for 30+ minutes. Time-box it,
-          # then fetch the few tools the build needs directly.
-          missing=""
-          for t in jq gum cmake ninja; do
-            command -v "$t" >/dev/null || missing="$missing $t"
-          done
-          if [ -n "$missing" ]; then
-            echo "brew: installing$missing"
-            timeout 420 brew install $missing || echo "brew timed out; falling back to direct downloads"
-          fi
-
+          # Homebrew on this image stalls for 20-40 minutes at a time; the four
+          # tools the build needs are small and have release binaries.
           if ! command -v jq >/dev/null; then
             curl -fL --retry 3 -o "$RUNNER_TEMP/tools/jq" \
               https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-macos-amd64
@@ -224,7 +214,7 @@ jobs:
           if ! command -v gum >/dev/null; then
             curl -fL --retry 3 -o "$RUNNER_TEMP/gum.tgz" \
               https://github.com/charmbracelet/gum/releases/download/v0.14.5/gum_0.14.5_Darwin_x86_64.tar.gz
-            tar -xzf "$RUNNER_TEMP/gum.tgz" -C "$RUNNER_TEMP/tools" gum
+            tar -xzf "$RUNNER_TEMP/gum.tgz" -C "$RUNNER_TEMP/tools" --strip-components=1
           fi
           if ! command -v cmake >/dev/null; then
             curl -fL --retry 3 -o "$RUNNER_TEMP/cmake.tgz" \
@@ -236,32 +226,21 @@ jobs:
             curl -fL --retry 3 -o "$RUNNER_TEMP/ninja.zip" \
               https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-mac.zip
             unzip -q -o "$RUNNER_TEMP/ninja.zip" -d "$RUNNER_TEMP/tools"
+            chmod +x "$RUNNER_TEMP/tools/ninja"
           fi
           for t in jq gum cmake ninja; do
             command -v "$t" >/dev/null && echo "have $t -> $(command -v $t)" || { echo "missing $t"; exit 1; }
           done
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
-          echo 'Installed Xcode applications:'
-          ls -d /Applications/Xcode*.app
-          # Xcode 15.0.1 built the last good kernel, but Apple now requires an
-          # Apple ID to download it. Xcode 16.0 is the closest preinstalled compiler.
-          XC=""
           for cand in /Applications/Xcode_15.0.1.app /Applications/Xcode_15.0.app \
                       /Applications/Xcode_16*.app /Applications/Xcode_17*.app /Applications/Xcode.app; do
             if [ -d "$cand" ]; then XC="$cand"; break; fi
           done
-          if [ -z "$XC" ]; then
-            echo 'No suitable Xcode installation found' >&2
-            exit 1
-          fi
           test -d "$XC/Contents/Developer"
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           sudo xcode-select -s "$XC"
-          sudo xcodebuild -license accept || true
           xcodebuild -runFirstLaunch || true
           xcodebuild -version
-          test "$(xcodebuild -version | awk 'NR==1 {print $2}')" != ""
-
       - name: Build kernel
         working-directory: dxb
         run: |
