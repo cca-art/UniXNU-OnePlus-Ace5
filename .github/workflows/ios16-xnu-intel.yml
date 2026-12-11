@@ -202,7 +202,45 @@ jobs:
         run: |
           set -euo pipefail
           export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-          brew install jq gum bash cmake ninja
+          mkdir -p "$RUNNER_TEMP/tools"
+          export PATH="$RUNNER_TEMP/tools:$PATH"
+
+          # Homebrew on this image sometimes stalls for 30+ minutes. Time-box it,
+          # then fetch the few tools the build needs directly.
+          missing=""
+          for t in jq gum cmake ninja; do
+            command -v "$t" >/dev/null || missing="$missing $t"
+          done
+          if [ -n "$missing" ]; then
+            echo "brew: installing$missing"
+            timeout 420 brew install $missing || echo "brew timed out; falling back to direct downloads"
+          fi
+
+          if ! command -v jq >/dev/null; then
+            curl -fL --retry 3 -o "$RUNNER_TEMP/tools/jq" \
+              https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-macos-amd64
+            chmod +x "$RUNNER_TEMP/tools/jq"
+          fi
+          if ! command -v gum >/dev/null; then
+            curl -fL --retry 3 -o "$RUNNER_TEMP/gum.tgz" \
+              https://github.com/charmbracelet/gum/releases/download/v0.14.5/gum_0.14.5_Darwin_x86_64.tar.gz
+            tar -xzf "$RUNNER_TEMP/gum.tgz" -C "$RUNNER_TEMP/tools" gum
+          fi
+          if ! command -v cmake >/dev/null; then
+            curl -fL --retry 3 -o "$RUNNER_TEMP/cmake.tgz" \
+              https://github.com/Kitware/CMake/releases/download/v3.30.5/cmake-3.30.5-macos-universal.tar.gz
+            tar -xzf "$RUNNER_TEMP/cmake.tgz" -C "$RUNNER_TEMP"
+            ln -sf "$RUNNER_TEMP/cmake-3.30.5-macos-universal/CMake.app/Contents/bin/cmake" "$RUNNER_TEMP/tools/cmake"
+          fi
+          if ! command -v ninja >/dev/null; then
+            curl -fL --retry 3 -o "$RUNNER_TEMP/ninja.zip" \
+              https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-mac.zip
+            unzip -q -o "$RUNNER_TEMP/ninja.zip" -d "$RUNNER_TEMP/tools"
+          fi
+          for t in jq gum cmake ninja; do
+            command -v "$t" >/dev/null && echo "have $t -> $(command -v $t)" || { echo "missing $t"; exit 1; }
+          done
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
           echo 'Installed Xcode applications:'
           ls -d /Applications/Xcode*.app
           # Xcode 15.0.1 built the last good kernel, but Apple now requires an
